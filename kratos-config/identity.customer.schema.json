@@ -1,0 +1,96 @@
+{
+  "$id": "https://example.com/identity.customer.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "B2B Customer",
+  "type": "object",
+  "properties": {
+    "traits": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "title": "E-Mail",
+          "minLength": 3,
+          "maxLength": 255,
+          "ory.sh/kratos": {
+            "credentials": {
+              "password": {
+                "identifier": true
+              },
+              "code": {
+                "identifier": true,
+                "via": "email"
+              }
+            },
+            "verification": {
+              "via": "email"
+            },
+            "recovery": {
+              "via": "email"
+            }
+          }
+        },
+        "name": {
+          "type": "object",
+          "properties": {
+            "first": {
+              "title": "First Name",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "last": {
+              "title": "Last Name",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "required": ["first", "last"]
+        },
+        "company": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Company Name",
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            },
+            "industry": {
+              "title": "Industry",
+              "type": "string",
+              "enum": [
+                "technology",
+                "healthcare",
+                "finance",
+                "retail",
+                "manufacturing",
+                "other"
+              ]
+            },
+            "size": {
+              "title": "Company Size",
+              "type": "string",
+              "enum": [
+                "1-10",
+                "11-50",
+                "51-200",
+                "201-1000",
+                "1000+"
+              ]
+            }
+          },
+          "required": ["name", "industry"]
+        }
+      },
+      "required": [
+        "email",
+        "name",
+        "company"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,97 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: kratos-postgres
+    environment:
+      POSTGRES_USER: kratos
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: kratos
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - kratos-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kratos"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Kratos Migration
+  kratos-migrate:
+    image: oryd/kratos:v1.3.0
+    container_name: kratos-migrate
+    environment:
+      - DSN=postgres://kratos:secret@postgres:5432/kratos?sslmode=disable&max_conns=20&max_idle_conns=4
+    volumes:
+      - ./kratos-config:/etc/config/kratos
+    command: -c /etc/config/kratos/kratos.yml migrate sql -e --yes
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - kratos-network
+    restart: on-failure
+
+  # Kratos Server
+  kratos:
+    image: oryd/kratos:v1.3.0
+    container_name: kratos
+    ports:
+      - "4433:4433"  # Public API
+      - "4434:4434"  # Admin API
+    environment:
+      - DSN=postgres://kratos:secret@postgres:5432/kratos?sslmode=disable&max_conns=20&max_idle_conns=4
+      - LOG_LEVEL=debug
+    volumes:
+      - ./kratos-config:/etc/config/kratos
+    command: serve -c /etc/config/kratos/kratos.yml --dev --watch-courier
+    depends_on:
+      kratos-migrate:
+        condition: service_completed_successfully
+    networks:
+      - kratos-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "http://localhost:4433/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MailSlurper (Email Testing)
+  mailslurper:
+    image: oryd/mailslurper:latest-smtps
+    container_name: kratos-mailslurper
+    ports:
+      - "4436:4436"  # Web UI
+      - "4437:4437"  # SMTP
+    networks:
+      - kratos-network
+
+  # Java Spring Boot Application
+  registration-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: registration-app
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - KRATOS_PUBLIC_URL=http://kratos:4433
+      - KRATOS_ADMIN_URL=http://kratos:4434
+    depends_on:
+      kratos:
+        condition: service_healthy
+    networks:
+      - kratos-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  kratos-network:
+    driver: bridge
